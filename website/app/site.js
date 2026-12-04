@@ -3,7 +3,7 @@
 // The live site. NEXT_PUBLIC_SITE_URL overrides it (e.g. for a custom domain).
 export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cleanzy-xyz.vercel.app').replace(/\/$/, '');
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.0.1';
 const D = `https://github.com/sahdevpalaniya/cleanzy/releases/download/v${VERSION}/`;
 // Every build, one row per package format, one link per CPU. The first link of the first row is the default.
 export const BUILDS = {

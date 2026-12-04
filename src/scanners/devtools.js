@@ -354,6 +354,8 @@ async function scanProjects(ctx, excluded) {
 // every volume and takes minutes with a few hundred of them. Each query below is ~1 s.
 const UNIT = { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KIB: 1024, MIB: 1024 ** 2, GIB: 1024 ** 3 };
 const dsize = s => { const m = /([\d.]+)\s*([kmgt]i?b|b)/i.exec(s || ''); return m ? Math.round(+m[1] * UNIT[m[2].toUpperCase()]) : 0; };
+// runs inside a MySQL/MariaDB container with its own root password (never seen here); a fixed query, no user input
+const SQL = q => `P="\${MYSQL_ROOT_PASSWORD:-\$MARIADB_ROOT_PASSWORD}"; c=$(command -v mysql || command -v mariadb) || exit 3; MYSQL_PWD="$P" "$c" -uroot -N -e "${q}"`;
 const jsonl = s => s.split('\n').flatMap(l => { try { const j = JSON.parse(l); return j && (j.ID || j.Name) ? [j] : []; } catch { return []; } });
 const ANON = /^[0-9a-f]{64}$/;
 async function scanDocker(ctx) {
@@ -408,6 +410,17 @@ async function scanDocker(ctx) {
   if (lp.length) row('logs', `Container logs (${lp.length} container${lp.length === 1 ? '' : 's'})`, 0, { id: 'dockerLogs', args: lp.map(([p]) => p) }, 'check',
     'Everything your containers printed, kept forever by Docker\'s default log driver. Emptied in place; containers keep running. Size needs admin rights to measure.',
     { meta: { count: lp.length, names: lp.map(([, n]) => n.replace(/^\//, '')) } });
+
+  // MySQL/MariaDB binary logs: a replication journal a dev database rarely needs, and a big import writes GBs of it.
+  // Read with SHOW BINARY LOGS inside the container; cleaned with PURGE, never by deleting files (that breaks the index).
+  for (const c of jsonl(ctrsAll || '').filter(c => c.State === 'running' && /mysql|mariadb|percona/i.test(c.Image))) {
+    const out = await dk('exec', c.ID, 'sh', '-c', SQL('SHOW BINARY LOGS'));
+    const logs = (out || '').split('\n').map(l => l.split('\t')).filter(r => /\.\d+$/.test(r[0] || '') && /^\d+$/.test(r[1] || ''));
+    const size = logs.slice(0, -1).reduce((t, r) => t + +r[1], 0);   // the last one is in use and stays
+    if (size) row('binlog:' + c.ID, `MySQL binary logs in ${c.Names}`, size, { id: 'mysqlPurge', args: [c.ID] }, 'check',
+      `${logs.length - 1} old change logs (binlog.*). Only needed for replication or point-in-time restore. Purged by MySQL itself; your databases stay. Add disable_log_bin to its config to stop them for good.`,
+      { restore: 'Not needed on a dev database' });
+  }
 
   // volumes are data (databases live here): never Safe. Sizes need root or `system df -v`, so none are shown.
   const vs = jsonl(vols || '').map(v => v.Name).filter(Boolean), anon = vs.filter(v => ANON.test(v));
@@ -484,4 +497,4 @@ async function scan(ctx) {
   return out.filter(i => !seen.has(i.id) && seen.add(i.id));
 }
 
-module.exports = { scanTools, scan, handlers: { hidden: () => hidden }, scanDocker, claims, GLOBAL, ARTIFACTS, globalPaths, lastTouched, orphan };
+module.exports = { SQL, scanTools, scan, handlers: { hidden: () => hidden }, scanDocker, claims, GLOBAL, ARTIFACTS, globalPaths, lastTouched, orphan };

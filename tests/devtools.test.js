@@ -294,3 +294,26 @@ test('project logs: only what git ignores; a committed .gitignore stays', async 
   assert.ok(!byPath(items, home, 'app/docs/logs'), 'committed logs are content');
   assert.ok(!byPath(items, home, 'app/stuff/logs'), 'untracked but not ignored: left alone');
 });
+
+test('docker: MySQL binary logs are measured inside the container and purged, never deleted', async () => {
+  const ps = [{ ID: 'aaaaaaaaaaaa', Image: 'mysql:8.0', Names: 'db', State: 'running' },
+    { ID: 'bbbbbbbbbbbb', Image: 'mariadb:11', Names: 'maria', State: 'running' },
+    { ID: 'cccccccccccc', Image: 'mysql:8.0', Names: 'old', State: 'exited' }].map(j => JSON.stringify(j)).join('\n');
+  const run = (cmd, a) => {
+    if (a[0] === 'version') return { code: 0, out: '27.0.0' };
+    if (a[0] === 'ps' && !a.includes('--filter')) return { code: 0, out: ps };
+    if (a[0] === 'exec' && a[1] === 'aaaaaaaaaaaa') return { code: 0, out: 'binlog.000001\t1000\tNo\nbinlog.000002\t2000\tNo\nbinlog.000003\t50\tNo\n' };
+    if (a[0] === 'exec' && a[1] === 'bbbbbbbbbbbb') return { code: 0, out: 'mysqld-bin.000001\t70\n' };   // only the live log: nothing to purge
+    if (a[0] === 'exec') throw new Error('a stopped container must not be queried');
+    return { code: 0, out: '' };
+  };
+  const items = await dev.scanDocker(ctx(tmp(), 'linux', { run }));
+  const b = items.filter(i => i.id.includes(':binlog:'));
+  assert.deepStrictEqual(b.map(i => [i.name, i.size, i.safety, i.cmd.id, i.cmd.args[0]]), [['MySQL binary logs in db', 3000, 'check', 'mysqlPurge', 'aaaaaaaaaaaa']]);
+  const { CMDS } = require('../src/main/engine');
+  const argv = CMDS.mysqlPurge('aaaaaaaaaaaa');
+  assert.deepStrictEqual(argv.slice(0, 5), ['docker', 'exec', 'aaaaaaaaaaaa', 'sh', '-c']);
+  assert.match(argv[5], /PURGE BINARY LOGS BEFORE NOW\(\)/);
+  assert.doesNotMatch(argv[5], /rm |unlink/);
+  assert.strictEqual(CMDS.mysqlPurge('db; rm -rf /'), null);
+});

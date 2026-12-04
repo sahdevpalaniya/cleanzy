@@ -4,7 +4,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { guard, real } = require('./safety');
 const { dirSize } = require('./junk');
-const { lastTouched } = require('../scanners/devtools');
+const { lastTouched, SQL } = require('../scanners/devtools');
 
 const known = new Map();   // id -> Item
 
@@ -33,6 +33,7 @@ const CMDS = {
   coredumps: () => ['find', '/var/lib/systemd/coredump', '-xdev', '-type', 'f', '-delete'],
   // empties the log in place: the container keeps writing to the same file, running or not
   dockerLogs: (...p) => p.length && p.every(x => DLOG.test(x)) ? ['truncate', '-s', '0', ...p] : null,
+  mysqlPurge: id => DID.test(id) ? ['docker', 'exec', id, 'sh', '-c', SQL('PURGE BINARY LOGS BEFORE NOW()')] : null,
   dockerBuild: () => ['docker', 'builder', 'prune', '-a', '-f'],
   dockerBuildx: b => /^[\w][\w.-]*$/.test(b) ? ['docker', 'buildx', 'prune', '-a', '-f', '--builder', b] : null,
   dockerRm: id => DID.test(id) ? ['docker', 'rm', id] : null,                 // no -f: a running container stays

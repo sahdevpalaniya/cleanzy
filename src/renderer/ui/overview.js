@@ -170,7 +170,7 @@ const draw = () => {
 
 // Docker is most of the space on a dev machine: show its parts, not one lump
 const DOCKER = { vol: 'Docker volumes', img: 'Docker images', build: 'Docker build cache', buildx: 'Docker build cache',
-  ctr: 'Docker stopped containers', logs: 'Docker container logs' };
+  ctr: 'Docker stopped containers', logs: 'Docker container logs', binlog: 'MySQL binary logs' };
 
 // the one moment of motion: the total counts up when it changes. Re-renders with the same total stay still.
 let shownTotal = 0;
