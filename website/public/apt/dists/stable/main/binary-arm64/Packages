@@ -1,0 +1,26 @@
+Package: cleanzy
+Architecture: arm64
+Version: 2.0.0
+Priority: optional
+Section: utils
+Maintainer: Sahdev Palaniya <sahdevpalaniya98@gmail.com>
+Installed-Size: 243876
+Depends: libgtk-3-0 | libgtk-3-0t64, libnss3, libasound2 | libasound2t64, libx11-6, libxss1 | libxss1t64, coreutils
+Recommends: lsof, gvfs, libglib2.0-bin
+Conflicts: cleaner
+Replaces: cleaner
+Filename: pool/main/cleanzy_2.0.0_arm64.deb
+Size: 78158016
+MD5sum: 38f4b60b7377370c9fe4bd53a25f6729
+SHA1: 4860fb547a4e4b0c806d7feb477d81d50ecc5d04
+SHA256: d2c592f2566498b592ddaaaa36fa9dc2b79b2473282911e05afa4f9f0482c2a0
+SHA512: 68116dcef00766de8608836d6b5e96f9cfe9ca2347c9af2061d60eb4bad547534886b5ac814f8b7816e249fa5c54c3a6389ef8a432c0ad10f7589ce16d03d9a4
+Homepage: https://cleanzy.app
+Description: Disk usage analyzer that frees space without a reboot
+ Cleanzy maps every folder by the disk space it really occupies, shown as a
+ folder list or a rings chart, and finds the files a running program still
+ holds open after you deleted them - the reason free space does not go up
+ until you reboot. It releases those blocks through /proc without restarting
+ or closing anything, and can remove installed apt packages and snaps,
+ including the superseded snap revisions that quietly sit on disk.
+

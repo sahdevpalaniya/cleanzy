@@ -1,7 +1,7 @@
 // Shared server parts: site URL, builds, metadata, JSON-LD, nav and footer.
 
-// TODO: set NEXT_PUBLIC_SITE_URL to the real domain at build time; example.com is only a placeholder.
-export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://example.com').replace(/\/$/, '');
+// The live site. NEXT_PUBLIC_SITE_URL overrides it (e.g. for a custom domain).
+export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cleanzy-xyz.vercel.app').replace(/\/$/, '');
 
 export const VERSION = '2.0.0';
 const D = `https://github.com/sahdevpalaniya/cleanzy/releases/download/v${VERSION}/`;

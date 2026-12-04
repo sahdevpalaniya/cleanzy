@@ -3,7 +3,7 @@
 #   curl -fsSL https://SITE/install.sh | sudo bash   (once)
 #   sudo apt install cleanzy                          (and apt upgrade for new versions)
 #
-# The .deb files are too big for static hosting, so they are not copied: website/public/_redirects
+# The .deb files are too big for static hosting, so they are not copied: website/vercel.json
 # sends apt from /apt/pool/... to the GitHub Release. Upload the .deb files to release v$VERSION first.
 #
 #   CLEANZY_GPG_KEY=<key id> NEXT_PUBLIC_SITE_URL=https://your.domain bash scripts/make-apt-repo.sh
@@ -42,8 +42,8 @@ gpg --batch --yes -u "$KEY" -abs -o dists/stable/Release.gpg dists/stable/Releas
 cp -r dists "$OUT/"
 gpg --export "$KEY" > "$OUT/cleanzy.gpg"      # public key only
 
-# apt follows redirects, so the pool lives on GitHub Releases.
-{ for f in "${debs[@]}"; do b="$(basename "$f")"; echo "/apt/pool/main/$b $GH/$b 302"; done; } > "$PUB/_redirects"
+# apt follows redirects, so the pool lives on GitHub Releases: website/vercel.json redirects
+# /apt/pool/main/cleanzy_<ver>_<arch>.deb there for every version.
 
 cat > "$PUB/install.sh" <<EOF
 #!/bin/sh
@@ -58,4 +58,4 @@ apt-get update
 apt-get install -y cleanzy
 EOF
 
-echo "apt repo written to $OUT (+ _redirects, install.sh). Build and deploy the website to publish it."
+echo "apt repo written to $OUT (+ install.sh). Build and deploy the website to publish it."

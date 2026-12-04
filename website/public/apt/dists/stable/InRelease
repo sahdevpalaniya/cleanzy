@@ -1,0 +1,41 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Fri, 04 Dec 2026 13:18:57 +0000
+Label: Cleanzy
+Origin: Cleanzy
+Suite: stable
+MD5Sum:
+ f63561e3ac22e91b6c5841fd0a0bfe0b              144 Release
+ a0ce094ca5f35382bcaaefa581662660             1253 main/binary-amd64/Packages
+ 391ca7cf41fdf210a5cd4eb9fe71bce9              801 main/binary-amd64/Packages.gz
+ f0b01211c0297ad392a490451bd4649e             1253 main/binary-arm64/Packages
+ d8cff803d6ef66494ed7f1ea760fc266              800 main/binary-arm64/Packages.gz
+SHA1:
+ a04cf3f031f556ff31065b87d736bdbd0ff45ec6              144 Release
+ 2a12622342aeb7e117d41d5ad8ba4d6b05a89221             1253 main/binary-amd64/Packages
+ 9f8d0d7f31c1857b73a137551aed435bf34738f2              801 main/binary-amd64/Packages.gz
+ 3c65481a8d84eb89ab5e6a096b4cecd08e8d7d34             1253 main/binary-arm64/Packages
+ b87b1d6ff7aa6904b45a00b1303b66f34b3a3ded              800 main/binary-arm64/Packages.gz
+SHA256:
+ 6a9090eea3ea9941d8a3d30b420178f7af3d6986c43b704d3d50f7bfba68cf4d              144 Release
+ 492a26f637b46240d5ffbd634e862f9d575572f9d696800215ccb89d57618322             1253 main/binary-amd64/Packages
+ 4b9b058cf9b4d3c411c9a564eb861d62e148ecf948d3ba4f0c0bcc4e0b3613af              801 main/binary-amd64/Packages.gz
+ 44e18265e0391dcbd5331c296efc4f23e2416ac32e61e4189db3cd16e260c997             1253 main/binary-arm64/Packages
+ 8547bfc7f98c123aad340b20db4f0a5e7a3d73840509aa0550e5ebee6e5045df              800 main/binary-arm64/Packages.gz
+SHA512:
+ 2a467fa89e59145dddfcec0b564f8b1369442b4b9773cf6e542d73680c82de22daa154ca925b9a301f8596a57ada7e0a1ab7311f9da8e08fe0c936f055097aee              144 Release
+ d503117547b1269e3381973aae18faaceced51679cd64470ff2962e5431958174e67af70edb1356636a76745d9a7773cdb90f4b673124e766691a9a4ca9d9ebd             1253 main/binary-amd64/Packages
+ 230b9de7c80a9f534b3a311eed537787f0e8e297b84df01897edbd5696fb177334eb3ba8bd7249d4636270b2ec65edb6971e22159755f63a56dc4c5a1aea7a4d              801 main/binary-amd64/Packages.gz
+ c9d15270d4d9c3436558e1bf69cbf742c1e4076519a9fa6f29f5e980b1de402b0ca50902b342870d2f4039f54c9d1da77adf2902492bc55cba0282cbc4f4d6bb             1253 main/binary-arm64/Packages
+ 8e6b1e963d7eaa2a15260e50d117cbce213e00e39d7c9583dda25e48d1e1ab9e189e4d65ab7cfbfbc7f38f11b766e74d6bf1f6618e5dade9f4852503fb11436b              800 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQQzRG4LMsoLTGwqBSk1TfnS/LJkDQUCaxK9wQAKCRA1TfnS/LJk
+DXmdAQCIdRZ/sc05UsSoyB7+HRZFPBLAdgyf4njDn/KT3cJlLwEArcPYwgmeY2TH
+GytuXGEwwqyfflOYfmBavr/QvmCFKQ8=
+=rYpb
+-----END PGP SIGNATURE-----
