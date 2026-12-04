@@ -1,7 +1,7 @@
 /* Overview: disk bar, category rows, reclaimable card, onboarding. Category colours are tokens. */
-:root{--c-caches:#2f6bed;--c-dev:#7a4fd6;--c-files:#d9822b;--c-apps:#1f9aa8;--c-left:#c2457a;--c-other:#8a92a3;--c-free:var(--raised)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--c-caches:#5b8cff;--c-dev:#a07cf0;--c-files:#f2a54a;--c-apps:#3cc4d2;--c-left:#e46a9e;--c-other:#6b7385}}
-:root[data-theme=dark]{--c-caches:#5b8cff;--c-dev:#a07cf0;--c-files:#f2a54a;--c-apps:#3cc4d2;--c-left:#e46a9e;--c-other:#6b7385}
+:root{--c-caches:#3b6ea8;--c-dev:#6a5fa8;--c-files:#b5772b;--c-apps:#4f8a3e;--c-left:#a5506d;--c-other:#9aa5a1;--c-free:var(--raised)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--c-caches:#7aa7d9;--c-dev:#a69ce0;--c-files:#dba765;--c-apps:#8cc27a;--c-left:#d98aa5;--c-other:#5d6b67}}
+:root[data-theme=dark]{--c-caches:#7aa7d9;--c-dev:#a69ce0;--c-files:#dba765;--c-apps:#8cc27a;--c-left:#d98aa5;--c-other:#5d6b67}
 .seg-caches{background:var(--c-caches)}.seg-devtools{background:var(--c-dev)}.seg-largefiles{background:var(--c-files)}
 .seg-apps{background:var(--c-apps)}.seg-leftovers{background:var(--c-left)}.seg-other{background:var(--c-other)}
 .seg-free{background:var(--c-free);box-shadow:inset 0 0 0 1px var(--line)}
@@ -26,9 +26,11 @@
 .ov-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 6px;border:0;border-radius:8px;background:none;
   font:inherit;color:var(--fg);text-align:left;cursor:pointer}
 .ov-row:hover{background:var(--raised)}
-.ov-row>.ic:first-child{flex:none;width:30px;height:30px;padding:5px;border-radius:8px;color:#fff;stroke:#fff;background:var(--c-other);box-shadow:inset 0 1px 0 rgb(255 255 255/.25)}
-.ov-row[data-k=caches]>.ic:first-child{background:var(--c-caches)}.ov-row[data-k=devtools]>.ic:first-child{background:var(--c-dev)}
-.ov-row[data-k=largefiles]>.ic:first-child{background:var(--c-files)}.ov-row[data-k=uninstaller]>.ic:first-child{background:var(--c-apps)}
+.ov-row{--c:var(--c-other)}
+.ov-row[data-k=caches]{--c:var(--c-caches)}.ov-row[data-k=devtools]{--c:var(--c-dev)}.ov-row[data-k=largefiles]{--c:var(--c-files)}.ov-row[data-k=uninstaller]{--c:var(--c-apps)}
+/* soft tint tiles: the category colour marks the row without shouting over the numbers */
+.ov-row>.ic:first-child{flex:none;width:32px;height:32px;padding:7px;border-radius:9px;color:var(--c);stroke:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
 .ov-row>.ic:last-child{color:var(--fg3)}
 .ov-row.stale .rsize,.ov-row.stale .rwhy{opacity:.5}
 
@@ -38,7 +40,6 @@
 .ov-sum span{font-size:12px;color:var(--fg3)}
 .ov-sum b{font-size:18px}
 .ov-sum .tot b{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:var(--acc)}
-@supports ((-webkit-background-clip:text) or (background-clip:text)){.ov-sum .tot b{background:linear-gradient(90deg,var(--acc),var(--c-dev));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}}
 .ov-sum .op{font-size:18px;padding-bottom:3px}
 .ov-cmp{color:var(--fg2)}
 .ov-rec .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
@@ -60,3 +61,14 @@
 .ov-dots{display:flex;gap:6px}
 .ov-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
 .ov-dots i.on{background:var(--acc)}
+
+/* where the space is: ranked groups, one bar scale so sizes compare at a glance */
+.ov-where ol{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));column-gap:28px}
+.ov-where button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n s" "b b";gap:4px 10px;align-items:baseline;width:100%;
+  padding:9px 6px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.ov-where button:hover{background:var(--raised)}
+.ov-where .wn{grid-area:n;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:560}
+.ov-where b{grid-area:s}
+.ov-where .wb{grid-area:b;height:5px;border-radius:3px;background:var(--raised);overflow:hidden}
+.ov-where .wb i{display:block;height:100%;border-radius:3px;background:var(--c-other)}
+.ov-where [data-k=caches] .wb i{background:var(--c-caches)}.ov-where [data-k=devtools] .wb i{background:var(--c-dev)}

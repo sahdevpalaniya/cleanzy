@@ -19,19 +19,28 @@ function remember(key, items, replace) {
 
 const NAME = /^[a-z0-9-]+$/, REV = /^\d+$/;
 // docker ids and refs: never a leading '-', so nothing reads as an option
+// <docker root>/containers/<id>/<id>-json.log, nothing else
+const DLOG = /^\/(?!.*\/\.\.?\/)[\w.\/-]+\/containers\/([0-9a-f]{64})\/\1-json\.log$/;
 const DID = /^[0-9a-f]{12,64}$/, REF = /^[\w][\w.\/:@-]*$/;
+// logrotate's old copies: syslog.1, auth.log.2.gz. The live log never matches.
+const ROTATED = '.*\\.[0-9]+(\\.(gz|xz|zst|bz2))?$';
 const CMDS = {
   aptClean: () => ['apt-get', 'clean'],
   journal: () => ['journalctl', '--vacuum-size=100M'],
+  oldLogs: () => ['find', '/var/log', '-xdev', '-type', 'f', '-regextype', 'posix-extended', '-regex', ROTATED, '-delete'],
   snapRev: (name, rev) => NAME.test(name) && REV.test(String(rev)) ? ['snap', 'remove', '--revision', String(rev), name] : null,
   simctl: () => ['xcrun', 'simctl', 'delete', 'unavailable'],
+  coredumps: () => ['find', '/var/lib/systemd/coredump', '-xdev', '-type', 'f', '-delete'],
+  // empties the log in place: the container keeps writing to the same file, running or not
+  dockerLogs: (...p) => p.length && p.every(x => DLOG.test(x)) ? ['truncate', '-s', '0', ...p] : null,
   dockerBuild: () => ['docker', 'builder', 'prune', '-a', '-f'],
+  dockerBuildx: b => /^[\w][\w.-]*$/.test(b) ? ['docker', 'buildx', 'prune', '-a', '-f', '--builder', b] : null,
   dockerRm: id => DID.test(id) ? ['docker', 'rm', id] : null,                 // no -f: a running container stays
   dockerRmi: (...r) => r.length && r.every(x => REF.test(x)) ? ['docker', 'rmi', ...r] : null,   // no -f: an image in use stays
   dockerVol: (...v) => v.length && v.every(x => REF.test(x)) ? ['docker', 'volume', 'rm', ...v] : null,   // no -f: a mounted volume stays
 };
 const CMD_TIMEOUT = 5 * 60e3;
-const SUDO = new Set(['aptClean', 'journal', 'snapRev']);
+const SUDO = new Set(['aptClean', 'journal', 'snapRev', 'oldLogs', 'coredumps', 'dockerLogs']);
 
 // case-insensitive volumes (Windows, macOS default) compare lower-case
 const low = s => process.platform === 'linux' ? s : s.toLowerCase();

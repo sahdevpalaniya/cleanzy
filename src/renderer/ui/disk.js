@@ -490,7 +490,9 @@ Shell.tab({ key: 'disk', label: 'Storage Map', group: 'review', icon: 'disk',
       if (s) { const k = s.dataset.s; fsort = fsort.key === k ? { key: k, dir: -fsort.dir } : { key: k, dir: k === 'name' ? 1 : -1 }; return folderView(); }
       const row = e.target.closest('.frow'); if (!row || e.target.matches('input')) return;
       const r = frows[+row.dataset.i];
-      r.dir ? go(r.path) : toggle(r);
+      // only the name opens a folder; the rest of the row is a big checkbox, so a near-miss never navigates
+      if (r.dir && e.target.closest('.fn')) return go(r.path);
+      if (!r.prot) toggle(r);
     };
     q('.dtiles').onclick = e => {
       const t = e.target.closest('.tile'); if (!t) return;

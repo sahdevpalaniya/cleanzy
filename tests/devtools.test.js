@@ -219,6 +219,12 @@ test('fixes: deep edits keep a project active, JS build/, no-lockfile node_modul
   assert.strictEqual(CMDS.dockerRmi('-f'), null);
   assert.strictEqual(CMDS.dockerVol('pg', '--all'), null);
   assert.strictEqual(CMDS.dockerRm('not-an-id'), null);
+  const h = 'a'.repeat(64), log = `/var/lib/docker/containers/${h}/${h}-json.log`;
+  assert.deepStrictEqual(CMDS.dockerLogs(log), ['truncate', '-s', '0', log]);
+  for (const bad of ['/etc/shadow', `/var/lib/docker/containers/${h}/${'b'.repeat(64)}-json.log`, `/x/../containers/${h}/${h}-json.log`, '-s'])
+    assert.strictEqual(CMDS.dockerLogs(log, bad), null, bad);
+  assert.deepStrictEqual(CMDS.dockerBuildx('ci-builder'), ['docker', 'buildx', 'prune', '-a', '-f', '--builder', 'ci-builder']);
+  assert.strictEqual(CMDS.dockerBuildx('--all'), null);
   assert.deepStrictEqual(await dev.scanDocker(ctx(home, 'linux', { run: () => { throw Object.assign(new Error('x'), { code: 'ENOENT' }); } })), []);
   assert.strictEqual(dev.GLOBAL.find(g => g.name === 'Flutter / pub cache').safety, 'safe');
 });
@@ -268,4 +274,23 @@ test('node_modules: packages in neither package.json nor the lockfile are offere
   const x = items.find(i => i.id.startsWith('devtools:extraneous:'));
   assert.deepStrictEqual(x.paths.map(p => path.relative(path.join(home, 'p/node_modules'), p)).sort(), ['@s/gone', 'gone']);
   assert.deepStrictEqual([x.safety, x.pre, x.action], ['check', false, 'trash']);
+});
+
+test('project logs: only what git ignores; a committed .gitignore stays', async t => {
+  const home = tmp();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { execFileSync } = require('child_process');
+  const repo = path.join(home, 'app'), git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'pipe' });
+  mk(home, ['app/var/log/app.log', 'app/apache/log/access.log', 'app/docs/logs/changes.log', 'app/stuff/logs/x.log']);
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'var/log/\n');
+  fs.writeFileSync(path.join(repo, 'apache/log/.gitignore'), '*\n!.gitignore\n');
+  git('init', '-q'); git('add', '.gitignore', 'apache/log/.gitignore', 'docs/logs/changes.log');
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x');
+  const run = (cmd, args) => { try { return { out: execFileSync(cmd, args, { encoding: 'utf8', stdio: 'pipe' }), err: '', code: 0 }; } catch (e) { return { out: '', err: '', code: e.status ?? 1 }; } };
+  const items = await dev.scan(ctx(home, 'linux', { run, settings: { staleDays: 0 } }));
+  assert.strictEqual(byPath(items, home, 'app/var/log').safety, 'safe');
+  const apache = byPath(items, home, 'app/apache/log/access.log');
+  assert.deepStrictEqual(apache.paths, [path.join(repo, 'apache/log/access.log')], 'the tracked .gitignore is not offered');
+  assert.ok(!byPath(items, home, 'app/docs/logs'), 'committed logs are content');
+  assert.ok(!byPath(items, home, 'app/stuff/logs'), 'untracked but not ignored: left alone');
 });

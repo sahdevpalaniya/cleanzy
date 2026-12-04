@@ -36,7 +36,11 @@ function draw() {
   const s = Shell.settings, sc = s.schedule || PRESETS.off, p = preset(sc);
   el.innerHTML = `<div class="st">
     <section class="card"><fieldset><legend><h2>Appearance</h2></legend>
-      <div class="st-row">${radios('theme', s.theme, [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']])}</div></fieldset></section>
+      <div class="st-row">${radios('theme', s.theme, [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']])}</div>
+      <h3 class="st-sub">Colour</h3>
+      <div class="st-pal">${[['verdigris', 'Verdigris', 'Mineral teal'], ['cobalt', 'Cobalt', 'Cool blue'], ['graphite', 'Graphite', 'Monochrome ink'], ['plum', 'Plum', 'Deep violet']]
+        .map(([v, l, sub]) => `<label class="st-sw" data-p="${v}"><input type="radio" name="palette" value="${v}"${(s.palette || 'cobalt') === v ? ' checked' : ''}>
+          <i aria-hidden="true"></i><span><b>${l}</b><small class="muted">${sub}</small></span></label>`).join('')}</div></fieldset></section>
 
     <section class="card"><fieldset><legend><h2>Cleaning</h2></legend>
       ${radios('deleteMode', s.deleteMode, [['trash', 'Move to Trash (recommended)', 'You can restore anything until you empty the Trash.'],

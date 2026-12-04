@@ -26,7 +26,8 @@ const WHY = { 'Thumbnails': 'Picture previews, redrawn when you next open the fo
   'Font cache': 'Rebuilt automatically the next time an app loads fonts.',
   'Graphics shader cache': 'Rebuilt automatically the next time an app draws on screen.',
   'File search index': 'Rebuilt automatically by the file search indexer.' };
-const ELECTRON = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache', 'component_crx_cache',
+const ELECTRON = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnWebGPUCache', 'DawnGraphiteCache', 'GraphiteDawnCache', 'GrShaderCache', 'ShaderCache',
+  'GPUPersistentCache', 'component_crx_cache', 'extensions_crx_cache', 'CacheStorage', 'logs', path.join('Shared Dictionary', 'cache'),
   path.join('Service Worker', 'CacheStorage'), path.join('Service Worker', 'ScriptCache'), path.join('Crashpad', 'completed')];
 const WIN_CACHE = new Set(['Cache', 'Code Cache', 'GPUCache', 'CacheStorage', 'cache2']);   // cache2: Firefox
 const MODEL_STORE = /huggingface|ms-playwright|lm-?studio|torch|whisper|gpt4all/i;
@@ -94,7 +95,11 @@ async function scan(ctx) {
   for (const { e, p } of await ls(data)) {
     if (signal?.aborted) return [];
     if (!e.isDirectory() || /^cleanzy$/i.test(e.name)) continue;   // our own cache is in use
-    for (const sub of ELECTRON) if ((await exists(path.join(p, sub)))?.isDirectory()) add(friendly(e.name), path.join(p, sub));
+    // the caches also sit one level down: browser profiles (Default, Profile 2), Electron partitions, VS Code webview storage
+    const bases = [p];
+    for (const { e: d, p: q } of await ls(p)) if (d.isDirectory() && /^(Default|Profile \d+|Guest Profile|System Profile)$/.test(d.name)) bases.push(q);
+    for (const nest of ['Partitions', 'WebStorage']) for (const { e: d, p: q } of await ls(path.join(p, nest))) if (d.isDirectory()) bases.push(q);
+    for (const b of bases) for (const sub of ELECTRON) if ((await exists(path.join(b, sub)))?.isDirectory()) add(friendly(e.name), path.join(b, sub));
   }
   // big media caches that live outside the usual cache roots
   const roam = (...p) => path.join(env.APPDATA || h('AppData', 'Roaming'), ...p), MEDIA = ['Media Cache Files', 'Media Cache'];
@@ -175,6 +180,12 @@ async function linuxCmds(ctx, statSize) {
   const j = await ctx.run('journalctl', ['--disk-usage']).catch(() => null);
   if (j?.code === 0) item('journal', 'System journal over 100 MB', ['/var/log/journal'],
     parseJournal(j.out + j.err) - 100 * MB, { id: 'journal', args: [] }, 'Old system logs. The newest 100 MB are kept.');
+  const r = await ctx.run('find', ['/var/log', '-xdev', '-type', 'f', '-regextype', 'posix-extended', '-regex', '.*\\.[0-9]+(\\.(gz|xz|zst|bz2))?$', '-printf', '%s\\n']).catch(() => null);
+  if (r) item('oldLogs', 'Rotated system logs', ['/var/log'], r.out.split('\n').reduce((t, n) => t + (+n || 0), 0),   // find exits 1 on root-only dirs but prints the rest
+    { id: 'oldLogs', args: [] }, 'Older copies of system logs (syslog.1, *.gz). The current logs stay.');
+  const cd = await ctx.run('find', ['/var/lib/systemd/coredump', '-xdev', '-type', 'f', '-printf', '%s\\n']).catch(() => null);
+  if (cd) item('coredumps', 'Crash dumps', ['/var/lib/systemd/coredump'], cd.out.split('\n').reduce((t, n) => t + (+n || 0), 0),
+    { id: 'coredumps', args: [] }, 'Memory snapshots saved when a program crashed. Only useful for debugging that crash.');
   const s = await ctx.run('snap', ['list', '--all']).catch(() => null);
   if (s?.code === 0) for (const a of snapApps(s.out, statSize)) if (a.stale) {
     const [name, rev] = a.id.split(':');

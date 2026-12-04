@@ -53,7 +53,7 @@
 .frow+.frow{border-top:1px solid var(--line)}
 .frow:hover{background:var(--raised)}
 .frow.on{background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.frow .fn{display:flex;align-items:center;gap:8px;min-width:0;font:inherit;text-align:left;border:0;background:none;color:var(--fg);padding:8px 0;cursor:pointer}
+.frow .fn{justify-self:start;max-width:100%;display:flex;align-items:center;gap:8px;min-width:0;font:inherit;text-align:left;border:0;background:none;color:var(--fg);padding:8px 0;cursor:pointer}
 .frow .fn .ic{color:var(--fg3)}
 .frow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fc,.fm{font-size:12px;text-align:right;white-space:nowrap}
@@ -94,3 +94,5 @@
   .fhead,.frow{grid-template-columns:28px minmax(0,1fr) 110px}
   .fc,.fm{display:none}
 }
+.frow>input{justify-self:center}
+.frow .fn:hover .nm{text-decoration:underline;text-underline-offset:2px}

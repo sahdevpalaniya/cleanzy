@@ -118,6 +118,12 @@ const draw = () => {
       <span class="rsize">${r?.scanning ? '<span class="spin" aria-label="Scanning"></span>' : r ? UI.fmt(shownSize(k, r)) : '—'}</span>
       ${UI.icon('chevron')}</button></li>`;
   };
+  // where the reclaimable space sits: every scanned item rolled up by its group (Docker, a project, an app, System junk)
+  const where = [...['caches', 'devtools'].flatMap(k => (R[k]?.items || []).map(i => ({ ...i, k })))
+    .reduce((m, i) => { const name = DOCKER[/^devtools:docker:([a-z]+)/.exec(i.id)?.[1]] || i.group;
+      const g = m.get(name) || m.set(name, { name, k: i.k, size: 0, n: 0 }).get(name); g.size += i.size || 0; g.n++; return m; }, new Map()).values()]
+    .filter(g => g.size >= 1e6).sort((a, b) => b.size - a.size).slice(0, 8);   // under 1 MB is noise here
+  const top = where[0]?.size || 1;
   el.innerHTML = `
     ${perm ? `<div class="card ov-hint" role="note"><span>Some folders couldn't be read. Cleanzy needs Full Disk Access to see them.</span>
       <button class="link" type="button" data-f="fda">Open Settings</button><button class="btn ghost" type="button" data-f="nothint">Not now</button>
@@ -130,6 +136,11 @@ const draw = () => {
       <ul class="ov-legend">${segs.filter(s => s.size || s.key === 'free').map(s =>
         `<li><i class="seg-${s.key}"></i>${UI.esc(s.label)} <b class="num">${UI.fmt(s.size)}</b></li>`).join('')}</ul>
     </section>
+    ${where.length ? `<section class="card ov-where" aria-labelledby="ovWhereH">
+      <h2 id="ovWhereH">Where the space is</h2>
+      <ol>${where.map(g => `<li><button type="button" data-f="where" data-k="${g.k}" title="Open ${UI.esc(tabBtn(g.k)?.querySelector('.lbl').textContent || '')}">
+        <span class="wn">${UI.esc(g.name)}</span><span class="wb"><i style="width:${(g.size / top * 100).toFixed(1)}%"></i></span><b class="num">${UI.fmt(g.size)}</b></button></li>`).join('')}</ol>
+    </section>` : ''}
     <div class="ov-grid">
       <section class="card ov-cats" aria-labelledby="ovCatsH">
         <div class="ov-ch"><h2 id="ovCatsH">Categories</h2><span class="sp"></span>
@@ -141,7 +152,7 @@ const draw = () => {
         <div class="ov-sum num">
           <div><span>Safe to Clean</span><b>${UI.fmt(safe.size)}</b></div><span class="op" aria-hidden="true">+</span>
           <div><span>Trash</span><b>${t.denied ? '—' : UI.fmt(trash)}</b></div><span class="op" aria-hidden="true">=</span>
-          <div class="tot"><span>Total</span><b>${UI.fmt(total)}</b></div></div>
+          <div class="tot"><span>Total</span><b data-to="${total}">${UI.fmt(total)}</b></div></div>
         ${cmp ? `<p class="ov-cmp">${UI.esc(cmp)}</p>` : ''}
         ${last?.at ? `<p class="muted">${UI.esc([last.freed && `Freed ${UI.fmt(last.freed)}`, last.trashed && `Trashed ${UI.fmt(last.trashed)}`].filter(Boolean).join(' · ') || 'Nothing freed')} · last clean ${since(last.at)}</p>` : ''}
         ${guide ? `<div class="ov-guide" role="note"><span>Start here: clean ${safe.count.toLocaleString('en-US')} safe item${safe.count === 1 ? '' : 's'} (${UI.fmt(safe.size)}). They're rebuilt automatically.</span>
@@ -153,8 +164,28 @@ const draw = () => {
           <button class="btn primary${guide ? ' ov-pulse' : ''}" type="button" data-f="clean"${!safe.size || Shell.busy ? ' disabled' : ''}>Clean Safe Items${safe.size ? ` · ${UI.fmt(safe.size)}` : ''}</button></div>
       </section>
     </div>`;
+  countUp(el.querySelector('.tot b[data-to]'), total);
   if (f) el.querySelector(`[data-f="${f}"]`)?.focus();
 };
+
+// Docker is most of the space on a dev machine: show its parts, not one lump
+const DOCKER = { vol: 'Docker volumes', img: 'Docker images', build: 'Docker build cache', buildx: 'Docker build cache',
+  ctr: 'Docker stopped containers', logs: 'Docker container logs' };
+
+// the one moment of motion: the total counts up when it changes. Re-renders with the same total stay still.
+let shownTotal = 0;
+function countUp(b, to) {
+  const from = shownTotal; shownTotal = to;
+  if (!b || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), dur = 700;
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+    if (!b.isConnected) return;
+    b.textContent = UI.fmt(Math.round(from + (to - from) * e));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 
 function onboard() {
   const mac = Shell.info.platform === 'darwin';

@@ -27,7 +27,7 @@
 .un-rv>.empty{padding:24px}
 .un-files li{align-items:center}
 .un-files .rmain{min-width:0;flex:1}
-.un-files .rwhy{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
+.un-files .rwhy{font-family:var(--mono);font-size:11px}
 .un-shared{opacity:.55}
 .un-run{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;border-radius:8px;
   color:var(--check);font-weight:600;font-size:13px;background:color-mix(in srgb,var(--check) 12%,transparent)}

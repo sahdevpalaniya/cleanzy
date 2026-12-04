@@ -63,6 +63,21 @@ const UI = window.UI = {
     UI._tt = setTimeout(() => t.remove(), action ? 10000 : 5000);
   },
 
+  // cleaning toast with a bar; updated in place so the bar slides instead of restarting. p = 0..1, null = not started
+  progress(text, p) {
+    const box = $('#toast');
+    let t = box.querySelector('.toast.prog');
+    if (!t) {
+      box.innerHTML = `<div class="toast prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span><i class="tbar"><b></b></i></div>`;
+      t = box.firstChild;
+    }
+    clearTimeout(UI._tt);
+    t.querySelector('span').textContent = text;
+    t.classList.toggle('wait', p == null);
+    t.querySelector('b').style.width = `${Math.round((p || 0) * 100)}%`;
+    if (p != null) t.setAttribute('aria-valuenow', Math.round(p * 100));
+  },
+
   sheet(html, { label = '', onClose } = {}) {
     const prev = document.activeElement;
     const scrim = document.createElement('div');
@@ -327,7 +342,7 @@ const UI = window.UI = {
 const lists = new Set();
 // long cleans (docker rmi one image at a time) must show they are moving
 // and free space counts up as each item goes, not only once the whole clean ends
-api.onCleanProgress?.(({ i, n, name }) => { UI.toast(`Cleaning ${i + 1} of ${n}${name ? ` · ${name}` : ''}…`); Shell.refreshDisk(); });
+api.onCleanProgress?.(({ i, n, name }) => { UI.progress(`Cleaning ${i + 1} of ${n}${name ? ` · ${name}` : ''}…`, (i + 1) / n); Shell.refreshDisk(); });
 
 // ── Shell ────────────────────────────────────────────────────────────
 const tabs = [];
@@ -400,7 +415,7 @@ const Shell = window.Shell = {
       if (password == null) return null;
     }
     setBusy(1);
-    UI.toast(`Cleaning ${items.length} item${items.length === 1 ? '' : 's'}…`);
+    UI.progress(`Cleaning ${items.length} item${items.length === 1 ? '' : 's'}…`, null);
     let r;
     try { r = await api.clean({ ids: items.map(i => i.id), mode: ok.mode, password }); }
     finally { setBusy(-1); }
@@ -468,8 +483,10 @@ function emptyTrash() {
 }
 Shell.emptyTrash = emptyTrash;
 
+const PALETTES = ['verdigris', 'cobalt', 'graphite', 'plum'];
 function theme() {
-  const t = Shell.settings.theme;
+  const t = Shell.settings.theme, p = Shell.settings.palette;
+  document.documentElement.dataset.palette = PALETTES.includes(p) ? p : 'cobalt';
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
 }
@@ -568,17 +585,18 @@ addEventListener('keydown', e => {
 
 // ── About (owned by the shell) ──────────────────────────────────────
 Shell.tab({ key: 'about', label: 'About', group: 'footer', icon: 'about', mount(el) {
+  const os = { linux: 'Linux', darwin: 'macOS', win32: 'Windows' }[Shell.info.platform] || Shell.info.platform || '';
+  const rule = (b, t) => `<li>${UI.icon('check')}<span><b>${b}</b> ${t}</span></li>`;
   el.innerHTML = `<div class="about">
-    <img class="logo" src="../../assets/icons/icon-128.png" alt="">
-    <h2>Cleanzy ${UI.esc(Shell.info.version || '')}</h2>
-    <p>Finds caches, build leftovers and big forgotten files, and clears them the safe way.</p>
-    <p class="muted">${UI.esc({ linux: 'Linux', darwin: 'macOS', win32: 'Windows' }[Shell.info.platform] || Shell.info.platform || '')}</p>
-    <ul>
-      <li><b>Safe to Clean</b> items are rebuilt automatically. <b>Check First</b> items cost a re-download or a slower next build.</li>
-      <li>Only folders a scan recognised can be cleaned. Your documents, keys, mail and settings are never touched.</li>
-      <li>Everything goes to the Trash unless you choose Delete Permanently. System commands (like clearing the package cache) are permanent, and you are told first.</li>
-      <li>No telemetry. Settings and history stay on this computer.</li>
-    </ul></div>`;
+    <section class="card ab-head"><img class="logo" src="../../assets/icons/icon-128.png" alt="">
+      <div><h2>Cleanzy<span class="ab-ver">${UI.esc(Shell.info.version || '')} · ${UI.esc(os)}</span></h2>
+      <p>Finds caches, build leftovers and big forgotten files, and clears them the safe way.</p></div></section>
+    <section class="card"><h2>How your files stay safe</h2><ul class="ab-rules">
+      ${rule('Two kinds of items.', '<i>Safe to Clean</i> items are rebuilt automatically. <i>Check First</i> items cost a re-download or a slower next build.')}
+      ${rule('Only what a scan recognised.', 'Your documents, keys, mail and settings are never touched.')}
+      ${rule('Trash first.', 'Everything goes to the Trash unless you choose Delete Permanently. System commands, like clearing the package cache, are permanent, and you are told first.')}
+      ${rule('Stays on this computer.', 'No telemetry. Settings and history never leave this machine.')}
+    </ul></section></div>`;
 } });
 
 // ── startup ──────────────────────────────────────────────────────────

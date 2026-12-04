@@ -95,6 +95,7 @@ const GLOBAL = [
     m: ['Library/Developer/Xcode/watchOS DeviceSupport', 'Library/Developer/Xcode/tvOS DeviceSupport', 'Library/Developer/Xcode/visionOS DeviceSupport', 'Library/Developer/Xcode/xrOS DeviceSupport'],
     why: 'Debug symbols copied from each device version you connected. Copied again when a device reconnects.' },
   { name: 'Docker Desktop disk', safety: 'check', restore: 'Start Docker Desktop', m: ['Library/Containers/com.docker.docker'],
+    l: ['.docker/desktop/vms'], w: ['Docker/wsl'],
     why: 'Docker Desktop\'s whole virtual disk: every image, container and volume. Quit Docker Desktop first. It starts empty.' },
 ];
 for (const g of GLOBAL) g.why ??= g.safety === 'safe'
@@ -207,8 +208,11 @@ ARTIFACTS.target = { ...ARTIFACTS.target, ok: n => has(n, ['Cargo.toml', 'pom.xm
 ARTIFACTS.build = { ...ARTIFACTS.build, ok: n => gradle(n) || has(n, ['package.json', 'pubspec.yaml', 'CMakeLists.txt']),
   restore: n => gradle(n) ? './gradlew build' : n.has('pubspec.yaml') ? 'flutter build' : n.has('CMakeLists.txt') ? 'cmake --build build' : runBuild(n) };
 ARTIFACTS['.venv'] = ARTIFACTS.venv;
+// log folders a project's dev setup writes (Docker-mounted apache/nginx/app logs). Shown only when git ignores them, so never source.
+const LOGS = { ok: () => true, safety: 'safe', restore: () => 'Written again as the app runs', why: 'Log files your local dev setup wrote. Git ignores them; nothing reads them later.' };
+ARTIFACTS.log = ARTIFACTS.logs = LOGS;
 // often committed (electron-builder's build/ holds icons): Safe only when git says it is ignored output
-const MAYBE_SOURCE = new Set(['build', 'dist', 'out', 'bin', 'vendor']);
+const MAYBE_SOURCE = new Set(['build', 'dist', 'out', 'bin', 'vendor', 'log', 'logs']);
 const SKIP = new Set(['Library', 'AppData', 'Applications', 'snap', 'node_modules', '.git']);
 
 // lastTouched = newest mtime of the project's own entries two levels deep and git activity.
@@ -248,7 +252,7 @@ async function scanWorktrees(ctx, excluded) {
 
 let hidden = 0;   // recent projects the last scan left out, for the empty state
 // what each build folder is, in words anyone can read; the real folder name stays beside it
-const LABEL = { node_modules: 'Installed packages', venv: 'Python environment', '.venv': 'Python environment', target: 'Compiled build output',
+const LABEL = { log: 'Log files', logs: 'Log files', node_modules: 'Installed packages', venv: 'Python environment', '.venv': 'Python environment', target: 'Compiled build output',
   Pods: 'CocoaPods libraries', '.gradle': 'Gradle cache', build: 'Build output', dist: 'Build output', out: 'Build output',
   '.next': 'Next.js build', '.nuxt': 'Nuxt build', '.svelte-kit': 'SvelteKit build', '.angular': 'Angular cache', '.turbo': 'Turborepo cache',
   '.parcel-cache': 'Parcel cache', __pycache__: 'Python bytecode cache', '.tox': 'Python test environments', DerivedData: 'Xcode build data',
@@ -312,7 +316,16 @@ async function scanProjects(ctx, excluded) {
       const noLock = path.basename(p) === 'node_modules' && !has(n, ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb']);
       // check-ignore: 0 ignored, 1 not ignored, 128 not a git repo
       const ci = MAYBE_SOURCE.has(path.basename(p)) ? (await ctx.run('git', ['-C', dir, 'check-ignore', '-q', p]).catch(() => null))?.code : 0;
-      const tracked = ci !== 0, noGit = ci === 128;
+      let paths = [p];
+      if (a === LOGS && ci !== 0) {
+        // the usual pattern: log/.gitignore is committed and ignores the rest. Clean only the ignored files, keep the folder.
+        if (ci !== 1) continue;
+        const g = (...x) => ctx.run('git', ['-C', p, ...x]).then(r => r.code ? null : r.out.split('\n').filter(Boolean), () => null);
+        const kept = await g('ls-files'), junk = kept && await g('ls-files', '-o', '-i', '--exclude-standard', '--directory');
+        if (!junk?.length || kept.some(f => !/(^|\/)\.git(ignore|keep)$/.test(f))) continue;   // committed logs are real content
+        paths = junk.map(f => path.join(p, f.replace(/\/$/, '')));
+      }
+      const tracked = ci !== 0 && paths[0] === p, noGit = ci === 128;
       // made by a root docker build: trashing it fails, so the clean would skip it every time
       const root = process.getuid?.() > 0 && (await fs.stat(p).catch(() => null))?.uid === 0;
       const check = [dirty && 'The project has uncommitted changes. Commit or stash them first.',
@@ -320,7 +333,7 @@ async function scanProjects(ctx, excluded) {
         noGit ? 'Not in git: it may hold source files. Look inside before cleaning.'
           : tracked && 'Not ignored by git: it may hold committed files. Look inside before cleaning.',
         root && `Owned by root, so it can't be moved to the Trash. Remove it with: sudo rm -rf "${p}"`].filter(Boolean);
-      items.push({ id: 'devtools:' + p, module: 'devtools', group: projectName(home, dir), name: label(path.basename(p)), paths: [p], size,
+      items.push({ id: 'devtools:' + p, module: 'devtools', group: projectName(home, dir), name: label(path.basename(p)), paths, size,
         mtime: touched, safety: tracked || root ? 'check' : a.safety, why: a.why, ...(check.length ? { check } : {}),
         ...(a.restore ? { restore: a.restore(n) } : {}), action: 'trash', ...(check.length ? { pre: false } : {}),
         meta: { kind: 'project', project: dir, dirty } });
@@ -347,9 +360,12 @@ async function scanDocker(ctx) {
   // a stuck daemon makes this hang forever; give up after 15 s
   const dk = async (...a) => { const r = await ctx.run('docker', a, { timeout: 15e3 }).catch(() => null); return r && !r.code ? r.out : null; };
   if (await dk('version', '--format', '{{.Server.Version}}') == null) return [];
-  const [build, imgs, ctrs, vols] = await Promise.all([dk('builder', 'du'), dk('image', 'ls', '--format', 'json'),
+  // volume sizes only come from `system df -v` (~10 s, minutes with hundreds of volumes): own longer timeout, sizes 0 on failure
+  const df = ctx.run('docker', ['system', 'df', '-v', '--format', 'json'], { timeout: 90e3 }).then(r => !r.code && JSON.parse(r.out)).catch(() => null);
+  const [build, imgs, ctrs, vols, sys, ctrsAll] = await Promise.all([dk('builder', 'du'), dk('image', 'ls', '--format', 'json'),
     dk('ps', '-a', '--size', '--filter', 'status=exited', '--filter', 'status=created', '--format', 'json'),
-    dk('volume', 'ls', '--filter', 'dangling=true', '--format', 'json')]);
+    dk('volume', 'ls', '--filter', 'dangling=true', '--format', 'json'), df, dk('ps', '-a', '--format', 'json')]);
+  const vsize = new Map((sys?.Volumes || []).map(v => [v.Name, dsize(v.Size)]));
   const out = [];
   const row = (key, name, size, cmd, safety, why, extra) => out.push({ id: 'devtools:docker:' + key, module: 'devtools', group: 'Docker',
     name, paths: [], size, mtime: 0, safety, why, action: 'cmd', cmd, ...(safety === 'safe' ? {} : { pre: false }), ...extra });
@@ -357,6 +373,14 @@ async function scanDocker(ctx) {
   const bc = dsize(/^Reclaimable:\s*(.+)$/m.exec(build || '')?.[1]);
   if (bc) row('build', 'Build cache', bc, { id: 'dockerBuild', args: [] }, 'safe',
     'Layers saved by earlier docker builds. The next build is slower while it fills again.', { restore: 'docker build' });
+
+  // buildx builders with their own BuildKit (docker-container, kubernetes, remote) keep a separate cache the default prune never touches
+  const builders = jsonl((await dk('buildx', 'ls', '--format', 'json')) || '').filter(b => b.Name && b.Driver && b.Driver !== 'docker');
+  for (const b of builders) {
+    const r = dsize(/^Reclaimable:\s*(.+)$/m.exec((await dk('buildx', 'du', '--builder', b.Name)) || '')?.[1]);
+    if (r) row('buildx:' + b.Name, `Build cache of builder ${b.Name}`, r, { id: 'dockerBuildx', args: [b.Name] }, 'safe',
+      `Layers saved by builds that ran on the ${b.Driver} builder. The next build there is slower while it fills again.`, { restore: 'docker buildx build' });
+  }
 
   // one image can carry several tags: one row, every tag removed, the image goes with the last one
   const byId = new Map();
@@ -377,13 +401,21 @@ async function scanDocker(ctx) {
     row('ctr:' + c.ID, `Stopped container ${c.Names} (${c.Image})`, dsize(c.Size), { id: 'dockerRm', args: [c.ID] }, 'check',
       `${c.Status}. Anything written inside it (not in a volume) is lost.`);
 
+  // container logs: the default json-file driver never rotates them. The files are root-only, so no size and a password.
+  const ids = jsonl(ctrsAll || '').map(c => c.ID);
+  const logs = ids.length ? await dk('inspect', '--format', '{{.LogPath}}|{{.Name}}', ...ids) : null;
+  const lp = (logs || '').split('\n').map(l => l.split('|')).filter(([p]) => /-json\.log$/.test(p || ''));
+  if (lp.length) row('logs', `Container logs (${lp.length} container${lp.length === 1 ? '' : 's'})`, 0, { id: 'dockerLogs', args: lp.map(([p]) => p) }, 'check',
+    'Everything your containers printed, kept forever by Docker\'s default log driver. Emptied in place; containers keep running. Size needs admin rights to measure.',
+    { meta: { count: lp.length, names: lp.map(([, n]) => n.replace(/^\//, '')) } });
+
   // volumes are data (databases live here): never Safe. Sizes need root or `system df -v`, so none are shown.
   const vs = jsonl(vols || '').map(v => v.Name).filter(Boolean), anon = vs.filter(v => ANON.test(v));
-  if (anon.length) row('vol:anon', `Anonymous volumes no container uses (${anon.length})`, 0, { id: 'dockerVol', args: anon }, 'check',
-    'Unnamed volumes left by removed containers. Size not measured. Their data is deleted for good.', { meta: { count: anon.length } });
+  if (anon.length) row('vol:anon', `Anonymous volumes no container uses (${anon.length})`, anon.reduce((t, v) => t + (vsize.get(v) || 0), 0), { id: 'dockerVol', args: anon }, 'check',
+    'Unnamed volumes left by removed containers. Their data is deleted for good.', { meta: { count: anon.length } });
   for (const v of vs.filter(v => !ANON.test(v)))
-    row('vol:' + v, `Volume ${v}`, 0, { id: 'dockerVol', args: [v] }, 'check',
-      'Named volume no container uses — often a database. Size not measured. Its data is deleted for good.');
+    row('vol:' + v, `Volume ${v}`, vsize.get(v) || 0, { id: 'dockerVol', args: [v] }, 'check',
+      'Named volume no container uses — often a database. Its data is deleted for good.');
   return out;
 }
 

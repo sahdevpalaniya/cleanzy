@@ -28,7 +28,7 @@ typeof Shell !== 'undefined' && Shell.tab({ key: 'largefiles', label: 'Large Fil
     const list = UI.list(host, { items: [], filters: false, defaultFilter: 'all', preselect: () => false, selectAll: false,
       // note: two duplicate sets whose kept copy has the same name share one header
       groupBy: i => cat === 'dups' ? `${all().find(x => x.id === keeper.get(i.meta.dupKey))?.name || i.name} · ${i.meta.copies} copies` : i.group,
-      empty: 'No large files found',
+      empty: 'No files this big here. Lower "At least" or choose an earlier "Last opened" to see more.',
       note: 'These are your own files. They go to the Trash, so you can put them back until you empty it.',
       row: i => `<span class="rname">${UI.esc(i.name)}${i.meta?.copies > 1 ? ` <span class="lf-copies">${copies(i.meta.copies - 1)}</span>` : ''}</span>
         <span class="rwhy">${UI.esc(i.meta?.dir || '')}</span>

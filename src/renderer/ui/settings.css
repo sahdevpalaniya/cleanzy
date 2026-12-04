@@ -15,7 +15,7 @@
 .st-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px}
 .st-list li{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 12px}
 .st-list li+li{border-top:1px solid var(--line)}
-.st-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.st-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.4 var(--mono)}
 .st-hist{width:100%;border-collapse:collapse;font-size:13px}
 .st-hist th{text-align:left;font-weight:600;color:var(--fg3);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
 .st-hist td{padding:8px;vertical-align:top;border-bottom:1px solid var(--line)}
@@ -28,3 +28,17 @@
 .st-tog input:checked{background:var(--btn);box-shadow:none}
 .st-tog input:checked::after{left:20px}
 .st-priv{text-align:center}
+
+/* palette picker: each swatch previews its own surface and accent */
+.st-sub{margin:16px 0 8px;color:var(--fg2)}
+.st-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.st-sw{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--solid);transition:border-color .15s,box-shadow .15s}
+.st-sw:hover{border-color:color-mix(in srgb,var(--fg3) 60%,transparent)}
+.st-sw:has(input:checked){border-color:var(--btn);box-shadow:0 0 0 1px var(--btn)}
+.st-sw input{position:absolute;opacity:0;pointer-events:none}
+.st-sw:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:1px}
+.st-sw i{width:28px;height:28px;border-radius:8px;flex:none;background:linear-gradient(135deg,var(--sw-a) 0 50%,var(--sw-b) 50%);box-shadow:inset 0 0 0 1px rgb(0 0 0/.08)}
+.st-sw span{display:flex;flex-direction:column;line-height:1.25}
+.st-sw small{font-size:12px}
+.st-sw[data-p=verdigris]{--sw-a:#0f7a67;--sw-b:#e8eeec}.st-sw[data-p=cobalt]{--sw-a:#2456c9;--sw-b:#e6eaf2}
+.st-sw[data-p=graphite]{--sw-a:#1f2328;--sw-b:#ebecee}.st-sw[data-p=plum]{--sw-a:#7d3f94;--sw-b:#eeeaf0}

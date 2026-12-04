@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { theme: 'system', deleteMode: 'trash', schedule: { every: 0, unit: 'days' }, lastScheduled: 0,
+const DEFAULTS = { theme: 'system', palette: 'cobalt', deleteMode: 'trash', schedule: { every: 0, unit: 'days' }, lastScheduled: 0,
   lastClean: null, staleDays: 90, exclusions: [], launchAtLogin: false, tray: false, quitOnClose: true, onboarded: false };
 
 function create(dir) {
