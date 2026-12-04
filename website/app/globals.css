@@ -1,14 +1,16 @@
-/* Neutral, one accent. Every colour is a token; dark mode redefines them. */
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/hanken-grotesk-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2")}
+/* Neutral, one accent (the app's Cobalt). Every colour is a token; dark mode redefines them. */
 :root{
-  --bg:#fff;--bg2:#f5f5f7;--fg:#1d1d1f;--fg2:#424245;--fg3:#5f5f66;--line:#d2d2d7;--card:#fff;
-  --acc:#0062c4;--acc-h:#004f9e;--on-acc:#fff;--code:#f0f0f2;
+  --bg:#fff;--bg2:#f3f4f7;--fg:#161a22;--fg2:#3d4350;--fg3:#5e6573;--line:#d8dbe2;--card:#fff;
+  --acc:#2456c9;--acc-h:#1d47a8;--on-acc:#fff;--code:#f0f0f2;
   --safe:#1a7f37;--safe-bg:#e6f4ea;--check:#8a5a00;--check-bg:#fdf3dc;
-  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+  --font:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#111113;--bg2:#1a1a1d;--fg:#f2f2f4;--fg2:#c7c7cc;--fg3:#a1a1a8;--line:#38383d;--card:#1f1f23;
-  --acc:#5aa2ff;--acc-h:#82b8ff;--on-acc:#fff;--code:#26262b;
+  --bg:#0f1115;--bg2:#161920;--fg:#eef0f4;--fg2:#c5c9d2;--fg3:#9aa0ac;--line:#2f343e;--card:#1a1d24;
+  --acc:#86aaff;--acc-h:#a6c0ff;--on-acc:#fff;--code:#26262b;
   --safe:#56d364;--safe-bg:#12301a;--check:#e3b341;--check-bg:#352a0e;
   color-scheme:dark;
 }}
@@ -23,7 +25,7 @@ h1{font-size:clamp(34px,5vw,52px);max-width:16ch;margin-inline:auto}
 h2{font-size:clamp(28px,3.4vw,36px)}
 h3{font-size:18px}
 p{margin:0}
-code,pre{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code,pre{font:14px/1.5 var(--mono)}
 code{background:var(--code);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
 pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-x:auto;margin:8px 0}
 .muted{color:var(--fg3)}
@@ -42,7 +44,7 @@ section h2{text-align:center}
 .btn:hover{text-decoration:none;border-color:var(--fg3)}
 .btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .btn.primary:hover{background:var(--acc-h);border-color:var(--acc-h)}
-@media (prefers-color-scheme:dark){.btn.primary{background:#1f6fd1;border-color:#1f6fd1}.btn.primary:hover{background:#2a7ce0;border-color:#2a7ce0}}
+@media (prefers-color-scheme:dark){.btn.primary{background:#3466d8;border-color:#3466d8}.btn.primary:hover{background:#4374e0;border-color:#4374e0}}
 .btn.big{padding:12px 22px;font-size:16px}
 .btn.sm{padding:6px 12px;font-size:14px}
 .btn svg{width:18px;height:18px;flex:none}
