@@ -1,5 +1,9 @@
 {
   "redirects": [
-    { "source": "/apt/pool/main/cleanzy_:ver_:arch.deb", "destination": "https://github.com/sahdevpalaniya/cleanzy/releases/download/v:ver/cleanzy_:ver_:arch.deb", "permanent": false }
+    {
+      "source": "/apt/pool/main/:file(cleanzy_[0-9][0-9.]*_(?:amd64|arm64)\\.deb)",
+      "destination": "https://github.com/sahdevpalaniya/cleanzy/releases/latest/download/:file",
+      "permanent": false
+    }
   ]
 }

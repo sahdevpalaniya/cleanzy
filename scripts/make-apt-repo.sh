@@ -43,7 +43,7 @@ cp -r dists "$OUT/"
 gpg --export "$KEY" > "$OUT/cleanzy.gpg"      # public key only
 
 # apt follows redirects, so the pool lives on GitHub Releases: website/vercel.json redirects
-# /apt/pool/main/cleanzy_<ver>_<arch>.deb there for every version.
+# /apt/pool/main/cleanzy_<ver>_<arch>.deb to the latest GitHub Release (the index lists only that one).
 
 cat > "$PUB/install.sh" <<EOF
 #!/bin/sh
