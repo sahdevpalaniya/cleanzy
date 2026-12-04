@@ -9,7 +9,7 @@ export default function Privacy() {
       lead="Short version: Cleanzy does not send anything anywhere. There is no account, no analytics, no crash reporting and no update check.">
 
       <h2>What the app sends</h2>
-      <p>Nothing. Cleanzy 1.3.0 contains no code that makes network requests: no telemetry, no usage statistics, no crash reports and no automatic update check. The only thing it opens outside itself is local: on a Mac, a button opens the Full Disk Access page of System Settings. The app window is locked to its own local files: it cannot load web pages, open new windows or navigate away, and its content security policy allows only the app’s own scripts.</p>
+      <p>Nothing. Cleanzy 2.0.0 contains no code that makes network requests: no telemetry, no usage statistics, no crash reports and no automatic update check. The only thing it opens outside itself is local: on a Mac, a button opens the Full Disk Access page of System Settings. The app window is locked to its own local files: it cannot load web pages, open new windows or navigate away, and its content security policy allows only the app’s own scripts.</p>
       <p>To get a new version, download it again from this site.</p>
 
       <h2>What the app reads</h2>
