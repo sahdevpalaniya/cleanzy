@@ -358,6 +358,11 @@ const dsize = s => { const m = /([\d.]+)\s*([kmgt]i?b|b)/i.exec(s || ''); return
 const SQL = q => `P="\${MYSQL_ROOT_PASSWORD:-\$MARIADB_ROOT_PASSWORD}"; c=$(command -v mysql || command -v mariadb) || exit 3; MYSQL_PWD="$P" "$c" -uroot -N -e "${q}"`;
 const jsonl = s => s.split('\n').flatMap(l => { try { const j = JSON.parse(l); return j && (j.ID || j.Name) ? [j] : []; } catch { return []; } });
 const ANON = /^[0-9a-f]{64}$/;
+// anything that sounds like a database or its data is never offered for cleaning
+const DBNAME = /mysql|maria|percona|postgres|pg[_-]?data|\bpg\b|mongo|redis|valkey|keydb|elastic|opensearch|clickhouse|cassandra|influx|couch|neo4j|rabbit|kafka|zookeeper|minio|etcd|sql|[_-]db\b|\bdb[_-]|database|[_-]data\b|data$/i;
+// prints the index of every mounted volume holding database files
+const DBFIND = `cd /v && for n in *; do [ -n "$(find "$n" -maxdepth 3 \\( -name ibdata1 -o -name '*.ibd' -o -name '#ib*' -o -name PG_VERSION -o -name 'dump.rdb' -o -name 'appendonly*' -o -name 'WiredTiger*' -o -name '*.sqlite*' -o -name '*.db' -o -name '*.frm' -o -name '*.MYD' \\) 2>/dev/null | head -1)" ] && echo "$n"; done; true`;
+let inUse = [];   // what the last Docker scan found still in use or kept on purpose
 async function scanDocker(ctx) {
   // a stuck daemon makes this hang forever; give up after 15 s
   const dk = async (...a) => { const r = await ctx.run('docker', a, { timeout: 15e3 }).catch(() => null); return r && !r.code ? r.out : null; };
@@ -368,7 +373,7 @@ async function scanDocker(ctx) {
     dk('ps', '-a', '--size', '--filter', 'status=exited', '--filter', 'status=created', '--format', 'json'),
     dk('volume', 'ls', '--filter', 'dangling=true', '--format', 'json'), df, dk('ps', '-a', '--format', 'json')]);
   const vsize = new Map((sys?.Volumes || []).map(v => [v.Name, dsize(v.Size)]));
-  const out = [];
+  const out = [], keep = [];
   const row = (key, name, size, cmd, safety, why, extra) => out.push({ id: 'devtools:docker:' + key, module: 'devtools', group: 'Docker',
     name, paths: [], size, mtime: 0, safety, why, action: 'cmd', cmd, ...(safety === 'safe' ? {} : { pre: false }), ...extra });
 
@@ -400,7 +405,8 @@ async function scanDocker(ctx) {
   }
 
   for (const c of jsonl(ctrs || ''))
-    row('ctr:' + c.ID, `Stopped container ${c.Names} (${c.Image})`, dsize(c.Size), { id: 'dockerRm', args: [c.ID] }, 'check',
+    if (DBNAME.test(c.Image + ' ' + c.Names)) keep.push({ kind: 'Stopped database container (kept)', name: `${c.Names} (${c.Image})`, size: dsize(c.Size) });
+    else row('ctr:' + c.ID, `Stopped container ${c.Names} (${c.Image})`, dsize(c.Size), { id: 'dockerRm', args: [c.ID] }, 'check',
       `${c.Status}. Anything written inside it (not in a volume) is lost.`);
 
   // container logs: the default json-file driver never rotates them. The files are root-only, so no size and a password.
@@ -417,18 +423,36 @@ async function scanDocker(ctx) {
     const out = await dk('exec', c.ID, 'sh', '-c', SQL('SHOW BINARY LOGS'));
     const logs = (out || '').split('\n').map(l => l.split('\t')).filter(r => /\.\d+$/.test(r[0] || '') && /^\d+$/.test(r[1] || ''));
     const size = logs.slice(0, -1).reduce((t, r) => t + +r[1], 0);   // the last one is in use and stays
-    if (size) row('binlog:' + c.ID, `MySQL binary logs in ${c.Names}`, size, { id: 'mysqlPurge', args: [c.ID] }, 'check',
-      `${logs.length - 1} old change logs (binlog.*). Only needed for replication or point-in-time restore. Purged by MySQL itself; your databases stay. Add disable_log_bin to its config to stop them for good.`,
-      { restore: 'Not needed on a dev database' });
+    if (size) keep.push({ kind: 'MySQL binary logs (kept: database)', name: `${c.Names} · ${logs.length - 1} old logs`, size });
   }
 
-  // volumes are data (databases live here): never Safe. Sizes need root or `system df -v`, so none are shown.
-  const vs = jsonl(vols || '').map(v => v.Name).filter(Boolean), anon = vs.filter(v => ANON.test(v));
+  // volumes are data: never Safe, and one holding a database (by name or by its files) is never offered at all
+  let vs = jsonl(vols || '').map(v => v.Name).filter(Boolean);
+  const dbv = new Set(vs.filter(v => DBNAME.test(v)));
+  // look inside the rest, read-only and offline, with an image already here (never pulled). Unreadable = kept.
+  const sh = vs.length && byId.size && [...byId.values()].flatMap(i => i.refs).find(r => /^(alpine|busybox|ubuntu|debian)(:|$)/.test(r));
+  const look = vs.filter(v => !dbv.has(v));
+  const seen = sh && look.length ? await ctx.run('docker', ['run', '--rm', '--network', 'none', '--entrypoint', 'sh',
+    ...look.flatMap((v, n) => ['-v', `${v}:/v/${n}:ro`]), sh, '-c', DBFIND], { timeout: 60e3 }).catch(() => null) : null;
+  if (!seen || seen.code) look.forEach(v => dbv.add(v));
+  else for (const n of seen.out.split('\n')) if (/^\d+$/.test(n) && look[+n]) dbv.add(look[+n]);
+  for (const v of dbv) keep.push({ kind: 'Database volume (kept)', name: v, size: vsize.get(v) || 0 });
+  vs = vs.filter(v => !dbv.has(v));
+  const anon = vs.filter(v => ANON.test(v));
   if (anon.length) row('vol:anon', `Anonymous volumes no container uses (${anon.length})`, anon.reduce((t, v) => t + (vsize.get(v) || 0), 0), { id: 'dockerVol', args: anon }, 'check',
-    'Unnamed volumes left by removed containers. Their data is deleted for good.', { meta: { count: anon.length } });
+    'Unnamed volumes left by removed containers, with no database files inside. Their data is deleted for good.', { meta: { count: anon.length } });
   for (const v of vs.filter(v => !ANON.test(v)))
     row('vol:' + v, `Volume ${v}`, vsize.get(v) || 0, { id: 'dockerVol', args: [v] }, 'check',
-      'Named volume no container uses — often a database. Its data is deleted for good.');
+      'Named volume no container uses, with no database files inside (caches, node_modules, build output). Its data is deleted for good.');
+
+  // everything a running or kept thing still uses: shown, never selectable
+  for (const i of sys?.Images || []) if (i.Containers !== '0')
+    keep.push({ kind: 'Image in use', name: i.Repository === '<none>' ? i.ID.slice(7, 19) : `${i.Repository}:${i.Tag}`, size: dsize(i.UniqueSize || i.Size) });
+  for (const c of sys?.Containers || []) if (c.State === 'running')
+    keep.push({ kind: 'Running container', name: `${c.Names} (${c.Image})`, size: dsize(c.Size) });
+  for (const v of sys?.Volumes || []) if (v.Links !== '0')
+    keep.push({ kind: 'Volume in use', name: ANON.test(v.Name) ? v.Name.slice(0, 12) : v.Name, size: dsize(v.Size) });
+  inUse = keep.filter(k => k.size || /kept/.test(k.kind)).sort((a, b) => b.size - a.size);
   return out;
 }
 
@@ -497,4 +521,4 @@ async function scan(ctx) {
   return out.filter(i => !seen.has(i.id) && seen.add(i.id));
 }
 
-module.exports = { SQL, scanTools, scan, handlers: { hidden: () => hidden }, scanDocker, claims, GLOBAL, ARTIFACTS, globalPaths, lastTouched, orphan };
+module.exports = { SQL, scanTools, scan, handlers: { hidden: () => hidden, inuse: () => inUse }, scanDocker, claims, GLOBAL, ARTIFACTS, globalPaths, lastTouched, orphan };

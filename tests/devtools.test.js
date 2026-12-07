@@ -208,12 +208,12 @@ test('fixes: deep edits keep a project active, JS build/, no-lockfile node_modul
   assert.match(nl.check.join(), /No lockfile/);
   assert.strictEqual(byPath(items, home, 'cra/build').pre, undefined);
   const d = Object.fromEntries(items.filter(i => i.group === 'Docker').map(i => [i.id.slice('devtools:docker:'.length), i]));
-  assert.deepStrictEqual(Object.keys(d).sort(), ['build', 'ctr:dddddddddddd', 'img:aaaaaaaaaaaa', 'img:bbbbbbbbbbbb', 'vol:anon', 'vol:pgdata']);
+  assert.deepStrictEqual(Object.keys(d).sort(), ['build', 'ctr:dddddddddddd', 'img:aaaaaaaaaaaa', 'img:bbbbbbbbbbbb']);   // volumes can't be looked inside here (no local shell image): kept, never offered
   assert.deepStrictEqual([d.build.size, d.build.safety, d.build.cmd.id], [1.2e9, 'safe', 'dockerBuild']);
   assert.deepStrictEqual([d['img:aaaaaaaaaaaa'].safety, d['img:aaaaaaaaaaaa'].cmd.args], ['safe', ['aaaaaaaaaaaa']]);
   assert.deepStrictEqual([d['img:bbbbbbbbbbbb'].size, d['img:bbbbbbbbbbbb'].pre, d['img:bbbbbbbbbbbb'].cmd.args], [2e9, false, ['web:latest', 'web:v1']]);
   assert.deepStrictEqual([d['ctr:dddddddddddd'].size, d['ctr:dddddddddddd'].cmd.id], [20e6, 'dockerRm']);
-  assert.deepStrictEqual([d['vol:anon'].cmd.args.length, d['vol:anon'].safety, d['vol:pgdata'].pre], [2, 'check', false]);
+  assert.ok(dev.handlers.inuse().some(k => k.name === 'pgdata' && /Database/.test(k.kind)));
   const { CMDS } = require('../src/main/engine');
   assert.deepStrictEqual(CMDS.dockerRmi('web:latest', 'web:v1'), ['docker', 'rmi', 'web:latest', 'web:v1']);
   assert.strictEqual(CMDS.dockerRmi('-f'), null);
@@ -295,7 +295,7 @@ test('project logs: only what git ignores; a committed .gitignore stays', async 
   assert.ok(!byPath(items, home, 'app/stuff/logs'), 'untracked but not ignored: left alone');
 });
 
-test('docker: MySQL binary logs are measured inside the container and purged, never deleted', async () => {
+test('docker: MySQL binary logs are measured inside the container and only shown as kept', async () => {
   const ps = [{ ID: 'aaaaaaaaaaaa', Image: 'mysql:8.0', Names: 'db', State: 'running' },
     { ID: 'bbbbbbbbbbbb', Image: 'mariadb:11', Names: 'maria', State: 'running' },
     { ID: 'cccccccccccc', Image: 'mysql:8.0', Names: 'old', State: 'exited' }].map(j => JSON.stringify(j)).join('\n');
@@ -308,12 +308,27 @@ test('docker: MySQL binary logs are measured inside the container and purged, ne
     return { code: 0, out: '' };
   };
   const items = await dev.scanDocker(ctx(tmp(), 'linux', { run }));
-  const b = items.filter(i => i.id.includes(':binlog:'));
-  assert.deepStrictEqual(b.map(i => [i.name, i.size, i.safety, i.cmd.id, i.cmd.args[0]]), [['MySQL binary logs in db', 3000, 'check', 'mysqlPurge', 'aaaaaaaaaaaa']]);
+  assert.deepStrictEqual(items.filter(i => i.id.includes(':binlog:')), []);   // database: never offered
+  assert.deepStrictEqual(dev.handlers.inuse().filter(k => /binary/.test(k.kind)).map(k => [k.name, k.size]), [['db · 2 old logs', 3000]]);
   const { CMDS } = require('../src/main/engine');
   const argv = CMDS.mysqlPurge('aaaaaaaaaaaa');
   assert.deepStrictEqual(argv.slice(0, 5), ['docker', 'exec', 'aaaaaaaaaaaa', 'sh', '-c']);
   assert.match(argv[5], /PURGE BINARY LOGS BEFORE NOW\(\)/);
   assert.doesNotMatch(argv[5], /rm |unlink/);
   assert.strictEqual(CMDS.mysqlPurge('db; rm -rf /'), null);
+});
+
+test('docker: volumes with database files or database names are kept, the rest offered', async () => {
+  const vols = ['cache_a', 'mysql_data', 'aaaa'.repeat(16), 'bbbb'.repeat(16)].map(Name => JSON.stringify({ Name })).join('\n');
+  const run = (cmd, a) => {
+    if (a[0] === 'version') return { code: 0, out: '27.0.0' };
+    if (a[0] === 'image') return { code: 0, out: JSON.stringify({ ID: 'img1', Repository: 'alpine', Tag: 'latest', Containers: '1', Size: '8MB' }) };
+    if (a[0] === 'volume') return { code: 0, out: vols };
+    if (a[0] === 'run') { assert.ok(a.includes('none') && a.every(x => !/mysql_data:/.test(x)) && a.some(x => /:ro$/.test(x))); return { code: 0, out: '1\n' }; }
+    return { code: 0, out: '' };
+  };
+  const items = await dev.scanDocker(ctx(tmp(), 'linux', { run }));
+  const v = items.filter(i => i.id.includes(':vol:'));
+  assert.deepStrictEqual(v.map(i => [i.id.split(':').pop(), i.cmd.args]), [['anon', ['bbbb'.repeat(16)]], ['cache_a', ['cache_a']]]);
+  assert.deepStrictEqual(dev.handlers.inuse().filter(k => /Database/.test(k.kind)).map(k => k.name).sort(), ['aaaa'.repeat(16), 'mysql_data'].sort());
 });
